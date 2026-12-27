@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     smtp_user: str | None = None
     smtp_password: str | None = None
 
+    # Without a key only the AI is closed, the rest of the app works
+    openai_api_key: str | None = None
+    mentor_model: str = "gpt-6-luna"
+    chat_daily_limit: int = 50
+
     @model_validator(mode="after")
     def check_email_settings(self) -> Self:
         email = (self.smtp_host, self.smtp_user, self.smtp_password)

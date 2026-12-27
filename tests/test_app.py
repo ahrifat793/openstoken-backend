@@ -21,6 +21,7 @@ def test_tests_use_a_separate_database(db: Session):
 
 def test_docs_open(client: TestClient):
     assert client.get("/docs").status_code == 200
+    assert client.get("/openapi.json").status_code == 200
 
 
 def test_unknown_address_uses_the_common_error_format(client: TestClient):

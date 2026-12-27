@@ -1,20 +1,26 @@
+import json
 import os
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx2
 import pytest
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from openai import OpenAI
 from sqlalchemy import Connection, Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from alembic import command
+from app.ai import client as ai_client
+from app.ai import safety
 from app.api.deps import get_db
 from app.core.config import settings
 from app.core.security import create_token
 from app.main import app
 from app.models import User
+from app.services import ai_jobs
 
 
 def alembic_config(connection: Connection) -> Config:
@@ -92,8 +98,46 @@ def uploads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 def emails(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str]]:
     """Catches every email as (to, subject, body), so tests never send a real one."""
     sent = []
-    for service in ("auth", "users"):
+    for service in ("auth", "users", "ai_jobs"):
         monkeypatch.setattr(
             f"app.services.{service}.send_email", lambda *email: sent.append(email)
         )
     return sent
+
+
+class FakeOpenAI:
+    """Answers like OpenAI over HTTP, so tests never cost money. Set the fields to change it."""
+
+    def __init__(self) -> None:
+        self.requests: list[dict] = []  # Everything that was sent to OpenAI
+        self.pieces = ["Start ", "with ", "Python."]
+        self.last_event: dict | None = {"type": "response.completed", "response": {}}
+        self.flagged: list[str] = []
+        self.error: tuple[int, dict] | None = None
+
+    def answer(self, request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        self.requests.append(body)
+        if request.url.path.endswith("/moderations"):
+            result = {"flagged": bool(self.flagged), "categories": dict.fromkeys(self.flagged, True)}
+            return httpx2.Response(200, json={"id": "m", "model": "m", "results": [result]})
+        if self.error:
+            status, error = self.error
+            return httpx2.Response(status, json={"error": error})
+        events = [{"type": "response.output_text.delta", "delta": piece} for piece in self.pieces]
+        events += [self.last_event] if self.last_event else []
+        lines = [f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events]
+        return httpx2.Response(
+            200, text="".join(lines), headers={"content-type": "text/event-stream"}
+        )
+
+
+@pytest.fixture(autouse=True)
+def fake_openai(monkeypatch: pytest.MonkeyPatch) -> FakeOpenAI:
+    fake = FakeOpenAI()
+    http_client = httpx2.Client(transport=httpx2.MockTransport(fake.answer))
+    openai = OpenAI(api_key="test", max_retries=0, http_client=http_client)
+    for module in (ai_client, safety):
+        monkeypatch.setattr(module, "get_client", lambda: openai)
+    monkeypatch.setattr(ai_jobs, "last_alert", None)
+    return fake
