@@ -91,4 +91,6 @@ class StudyPlan(Base):
     created_at: Mapped[CreatedAt]
 
     course: Mapped[StudentCourse | None] = relationship()
-    tasks: Mapped[list["Task"]] = relationship(order_by="Task.due_date", passive_deletes=True)
+    tasks: Mapped[list["Task"]] = relationship(
+        order_by="[Task.due_date, Task.id]", passive_deletes=True
+    )

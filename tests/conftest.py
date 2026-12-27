@@ -1,6 +1,7 @@
 import json
 import os
 from collections.abc import Callable, Iterator
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from alembic import command
 from app.ai import client as ai_client
-from app.ai import safety
+from app.ai import jobs, safety
 from app.api.deps import get_db
 from app.core.config import settings
 from app.core.security import create_token
@@ -114,6 +115,9 @@ class FakeOpenAI:
         self.last_event: dict | None = {"type": "response.completed", "response": {}}
         self.flagged: list[str] = []
         self.error: tuple[int, dict] | None = None
+        # Answers in a fixed shape, one for each request. The last one is used again.
+        self.answers: list[dict | str] = []
+        self.status = "completed"
 
     def answer(self, request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content)
@@ -124,6 +128,16 @@ class FakeOpenAI:
         if self.error:
             status, error = self.error
             return httpx2.Response(status, json={"error": error})
+        if not body.get("stream"):
+            answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+            if answer == "refusal":
+                part = {"type": "refusal", "refusal": "No"}
+            else:
+                text = answer if isinstance(answer, str) else json.dumps(answer)
+                part = {"type": "output_text", "text": text, "annotations": []}
+            message = {"id": "x", "type": "message", "role": "assistant", "status": self.status}
+            output = [message | {"content": [part]}]
+            return httpx2.Response(200, json={"id": "r", "status": self.status, "output": output})
         events = [{"type": "response.output_text.delta", "delta": piece} for piece in self.pieces]
         events += [self.last_event] if self.last_event else []
         lines = [f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events]
@@ -141,3 +155,15 @@ def fake_openai(monkeypatch: pytest.MonkeyPatch) -> FakeOpenAI:
         monkeypatch.setattr(module, "get_client", lambda: openai)
     monkeypatch.setattr(ai_jobs, "last_alert", None)
     return fake
+
+
+@pytest.fixture
+def jobs_run_now(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """AI jobs finish before the request does, and use the database session of the test."""
+
+    class Now:
+        def submit(self, function: Callable, *args) -> None:
+            function(*args)
+
+    monkeypatch.setattr(jobs, "workers", Now())
+    monkeypatch.setattr(ai_jobs, "SessionLocal", lambda: nullcontext(db))

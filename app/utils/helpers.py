@@ -11,3 +11,7 @@ def today() -> date:
 
 def start_of_today() -> datetime:
     return datetime.combine(today(), time(), BANGLADESH)
+
+
+def has_bangla(text: str) -> bool:
+    return any("\u0980" <= char <= "\u09ff" for char in text)

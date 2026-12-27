@@ -27,7 +27,12 @@ class Settings(BaseSettings):
     # Without a key only the AI is closed, the rest of the app works
     openai_api_key: str | None = None
     mentor_model: str = "gpt-6-luna"
+    study_plan_model: str = "gpt-6-luna"
+    improvement_plan_model: str = "gpt-6-luna"
+    career_model: str = "gpt-6-luna"
     chat_daily_limit: int = 50
+    # For each of the other AI services
+    ai_daily_limit: int = 5
 
     @model_validator(mode="after")
     def check_email_settings(self) -> Self:

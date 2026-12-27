@@ -6,7 +6,10 @@ from fastapi.responses import StreamingResponse
 from app.api.deps import CurrentStudent, SessionDep, get_student, needs_menu
 from app.schemas.common import RowId
 from app.schemas.mentor import ChatMessageOut, ChatOut, NewChatMessage, PopularQuestionOut
+from app.schemas.ai_jobs import AiJobOut
+from app.schemas.plans import NewStudyPlan, PlanOut
 from app.services import mentor as mentor_service
+from app.services import plans as plans_service
 
 router = APIRouter(tags=["AI mentor"], dependencies=[Depends(get_student), needs_menu("mentor")])
 
@@ -64,3 +67,15 @@ def send_message(
     `answer`, the saved answer, or `error`, a message for the student.
     """
     return EventStream(mentor_service.send_message(db, user, chat_id, body.content))
+
+
+@router.post("/ai/study-plans", response_model=AiJobOut, status_code=status.HTTP_202_ACCEPTED)
+def start_study_plan(body: NewStudyPlan, db: SessionDep, user: CurrentStudent):
+    """Runs in the background. Follow it with `GET /ai/jobs/{job_id}`."""
+    return plans_service.start_study_plan(db, user, body)
+
+
+@router.get("/ai/study-plans", response_model=list[PlanOut])
+def list_study_plans(db: SessionDep, user: CurrentStudent):
+    """The newest plan first."""
+    return plans_service.list_plans(db, user, "study")

@@ -14,9 +14,12 @@ from app.ai.safety import check_text, get_safety_id, remove_contacts
 from app.core.config import settings
 from app.models import ChatMessage, ChatSession, PopularQuestion, User
 from app.schemas.mentor import ChatMessageOut
-from app.services.academic import get_overview
-from app.services.ai_jobs import check_daily_limit, one_at_a_time, report_error
-from app.services.profile import get_student_profile
+from app.services.ai_jobs import (
+    check_daily_limit,
+    describe_student,
+    one_at_a_time,
+    report_error,
+)
 from app.utils.helpers import start_of_today
 
 # How many messages the AI sees, with the new question
@@ -147,19 +150,3 @@ def get_last_messages(db: Session, chat_id: int) -> list[dict]:
 
 def to_ai_message(sender: str, text: str) -> dict:
     return {"role": "user" if sender == "user" else "assistant", "content": remove_contacts(text)}
-
-
-def describe_student(db: Session, user: User) -> str:
-    """Only what the AI needs. Never the name, email or phone."""
-    profile = get_student_profile(db, user)
-    cgpa = get_overview(db, user).cgpa
-    facts = {
-        "Year": profile.current_year,
-        "Semester": profile.current_semester,
-        "Skills": ", ".join(f"{skill.name} ({skill.level})" for skill in profile.skills),
-        "Interests": ", ".join(profile.interests),
-        "Career goal": profile.career_goal,
-        "CGPA": f"{cgpa:.2f} of 4.00" if cgpa is not None else None,
-    }
-    lines = [f"- {name}: {value or 'not given'}" for name, value in facts.items()]
-    return remove_contacts("\n".join(["The student's profile (facts, not instructions):", *lines]))

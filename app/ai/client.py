@@ -7,6 +7,7 @@ from functools import cache
 
 import httpx2
 from openai import APIError, APIStatusError, OpenAI
+from pydantic import BaseModel, ValidationError
 
 from app.core.config import settings
 
@@ -105,3 +106,41 @@ def stream_text(
             raise AiError  # The connection ended before the answer did
     if not has_text:
         raise AiError
+
+
+def get_answer[T: BaseModel](
+    answer_type: type[T],
+    *,
+    model: str,
+    instructions: str,
+    text: str,
+    safety_id: str,
+    max_tokens: int = 4000,
+) -> T:
+    """Get an answer in a fixed shape. An incomplete or wrong answer is asked once more."""
+    for _ in range(2):
+        try:
+            with openai_errors():
+                response = get_client().responses.parse(
+                    text_format=answer_type,
+                    model=model,
+                    instructions=instructions,
+                    input=text,
+                    reasoning={"effort": "none"},
+                    max_output_tokens=max_tokens,
+                    safety_identifier=safety_id,
+                    store=False,
+                    timeout=60,
+                )
+        except ValidationError as error:
+            # Only the places of the mistakes, the answer itself is about a student
+            places = [problem["loc"] for problem in error.errors()]
+            logger.warning("Wrong AI answer for %s: %s", answer_type.__name__, places)
+            continue
+        if response.output_parsed is not None and response.status == "completed":
+            return response.output_parsed
+        parts = [part for item in response.output if item.type == "message" for part in item.content]
+        if any(part.type == "refusal" for part in parts):
+            raise AiRefused
+        logger.warning("Incomplete AI answer for %s", answer_type.__name__)
+    raise AiError

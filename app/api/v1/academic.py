@@ -13,12 +13,22 @@ from app.schemas.academic import (
     SemesterChanges,
     SemesterOut,
 )
+from app.schemas.ai_jobs import AiJobOut
 from app.schemas.common import RowId
+from app.schemas.plans import NewImprovementPlan, PlanOut
 from app.services import academic as academic_service
+from app.services import plans as plans_service
 from app.services import tasks as tasks_service
 
 router = APIRouter(
     prefix="/academic",
+    tags=["Academic performance"],
+    dependencies=[Depends(get_student), needs_menu("academic")],
+)
+
+
+plans_router = APIRouter(
+    prefix="/ai/improvement-plans",
     tags=["Academic performance"],
     dependencies=[Depends(get_student), needs_menu("academic")],
 )
@@ -67,3 +77,15 @@ def list_activities(
 ):
     """Newest first."""
     return tasks_service.list_activities(db, user.id, limit)
+
+
+@plans_router.post("", response_model=AiJobOut, status_code=status.HTTP_202_ACCEPTED)
+def start_improvement_plan(body: NewImprovementPlan, db: SessionDep, user: CurrentStudent):
+    """Only for a course at risk. Follow it with `GET /ai/jobs/{job_id}`."""
+    return plans_service.start_improvement_plan(db, user, body.course_id)
+
+
+@plans_router.get("", response_model=list[PlanOut])
+def list_improvement_plans(db: SessionDep, user: CurrentStudent):
+    """The newest plan first."""
+    return plans_service.list_plans(db, user, "improvement")

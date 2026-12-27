@@ -1,3 +1,5 @@
+from app.utils.helpers import has_bangla
+
 INSTRUCTIONS = """\
 You are the AI mentor of OPEN STOKEN AI, a platform for students of Southeast University in
 Bangladesh. You help with study, skills, projects and careers.
@@ -42,4 +44,4 @@ If you might hurt yourself, call 999 now or go to the nearest hospital."""
 
 def get_help_message(question: str) -> str:
     """Fixed words for a student who may want to hurt themselves, never left to the AI."""
-    return HELP_BN if any("\u0980" <= char <= "\u09ff" for char in question) else HELP_EN
+    return HELP_BN if has_bangla(question) else HELP_EN
