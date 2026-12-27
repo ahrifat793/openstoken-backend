@@ -92,5 +92,8 @@ def uploads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 def emails(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str]]:
     """Catches every email as (to, subject, body), so tests never send a real one."""
     sent = []
-    monkeypatch.setattr("app.services.auth.send_email", lambda *email: sent.append(email))
+    for service in ("auth", "users"):
+        monkeypatch.setattr(
+            f"app.services.{service}.send_email", lambda *email: sent.append(email)
+        )
     return sent

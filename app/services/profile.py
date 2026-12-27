@@ -40,15 +40,17 @@ def get_rating_points(db: Session, user_id: int) -> int:
 
 
 def update_profile(db: Session, user: User, changes: ProfileChanges) -> None:
-    values = changes.model_dump(exclude_unset=True)
-    department_id = values.get("department_id")
+    check_department(db, changes.department_id)
+    for field, value in changes.model_dump(exclude_unset=True).items():
+        setattr(user, field, value)
+    db.commit()
+
+
+def check_department(db: Session, department_id: int | None) -> None:
     if department_id is not None and db.get(Department, department_id) is None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "This department does not exist."
         )
-    for field, value in values.items():
-        setattr(user, field, value)
-    db.commit()
 
 
 def change_photo(db: Session, user: User, file: BinaryIO) -> None:

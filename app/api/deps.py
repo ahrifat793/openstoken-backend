@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -9,6 +9,7 @@ from app.core.database import SessionLocal
 from app.core.security import Token
 from app.models import User
 from app.services import auth as auth_service
+from app.services import menus as menus_service
 
 
 def get_db() -> Iterator[Session]:
@@ -54,3 +55,13 @@ def get_admin(user: CurrentUser) -> User:
 
 CurrentStudent = Annotated[User, Depends(get_student)]
 CurrentAdmin = Annotated[User, Depends(get_admin)]
+
+
+def needs_menu(*slugs: str) -> Any:
+    """Refuse users who can't open any of these menus, so hiding a menu also closes its APIs."""
+
+    def check(db: SessionDep, user: CurrentUser) -> None:
+        if not menus_service.has_menu(db, user, slugs):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "You don't have access to this page.")
+
+    return Depends(check)

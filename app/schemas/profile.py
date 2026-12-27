@@ -2,9 +2,9 @@ import re
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
-from app.schemas.common import FullName, NewPassword
+from app.schemas.common import Changes, FromModel, FullName, NewPassword, RowId, ShortText
 
 
 def check_phone(phone: str) -> str | None:
@@ -18,25 +18,9 @@ def remove_repeats(texts: list[str]) -> list[str]:
     return list(dict.fromkeys(texts))
 
 
-# Extra spaces are removed, so "Data  structures" and "Data structures" are the same skill
-ShortText = Annotated[
-    str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
-    AfterValidator(lambda text: " ".join(text.split())),
-]
 Phone = Annotated[str, StringConstraints(strip_whitespace=True), AfterValidator(check_phone)]
 SkillLevel = Literal["beginner", "intermediate", "advanced"]
 Language = Literal["en", "bn"]
-
-
-class FromModel(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-
-class Changes(BaseModel):
-    """Only the fields that were sent are changed. Unknown or fixed fields, like email, fail."""
-
-    model_config = ConfigDict(extra="forbid")
 
 
 class DepartmentOut(FromModel):
@@ -50,7 +34,7 @@ class SkillOut(FromModel):
     name: str
 
 
-class ProfileOut(FromModel):
+class UserInfo(FromModel):
     id: int
     full_name: str
     email: str
@@ -59,6 +43,9 @@ class ProfileOut(FromModel):
     department: DepartmentOut | None
     role: Literal["student", "admin"]
     joined_at: datetime = Field(validation_alias="created_at")
+
+
+class ProfileOut(UserInfo):
     # Only students earn points
     rating_points: int | None = None
 
@@ -66,7 +53,7 @@ class ProfileOut(FromModel):
 class ProfileChanges(Changes):
     # The None defaults only mean "not sent". The name itself can't be null.
     full_name: FullName = None
-    department_id: int | None = None
+    department_id: RowId | None = None
     phone: Phone | None = None
 
 
