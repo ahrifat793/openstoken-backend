@@ -1,0 +1,37 @@
+from pathlib import Path
+from typing import Literal, Self
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """App settings, read from environment variables or the .env file."""
+
+    model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
+
+    app_env: Literal["local", "production"] = "local"
+    database_url: str
+    cors_origins: list[str] = []
+    upload_dir: Path = Path("uploads")
+
+    jwt_secret_key: str = Field(min_length=32)
+    access_token_minutes: int = 15
+    refresh_token_days: int = 7
+
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+
+    @model_validator(mode="after")
+    def check_email_settings(self) -> Self:
+        email = (self.smtp_host, self.smtp_user, self.smtp_password)
+        if any(email) and not all(email):
+            raise ValueError("Set SMTP_HOST, SMTP_USER and SMTP_PASSWORD together")
+        if self.app_env == "production" and not all(email):
+            raise ValueError("Email settings are required in production")
+        return self
+
+
+settings = Settings()
