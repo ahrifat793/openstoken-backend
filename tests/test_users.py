@@ -106,7 +106,7 @@ def test_inactive_user_is_signed_out_at_once(client: TestClient, make_user, admi
 def test_delete_user_and_their_files(
     client: TestClient, db: Session, make_user, admin, uploads: Path
 ):
-    (uploads / "photos").mkdir()
+    (uploads / "photos").mkdir(exist_ok=True)
     (uploads / "resumes").mkdir()
     (uploads / "photos" / "a.png").touch()
     (uploads / "photos" / "other.png").touch()

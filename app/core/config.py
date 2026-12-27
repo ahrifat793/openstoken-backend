@@ -37,12 +37,16 @@ class Settings(BaseSettings):
     ai_daily_limit: int = 5
 
     @model_validator(mode="after")
-    def check_email_settings(self) -> Self:
+    def check_settings(self) -> Self:
         email = (self.smtp_host, self.smtp_user, self.smtp_password)
         if any(email) and not all(email):
             raise ValueError("Set SMTP_HOST, SMTP_USER and SMTP_PASSWORD together")
         if self.app_env == "production" and not all(email):
             raise ValueError("Email settings are required in production")
+        if self.app_env == "production" and any(
+            not address.startswith("https://") for address in self.cors_origins
+        ):
+            raise ValueError("In production CORS_ORIGINS may only have https:// addresses")
         return self
 
 

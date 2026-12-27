@@ -4,6 +4,7 @@ import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from threading import Semaphore
 from typing import Literal
 
 import jwt
@@ -16,6 +17,9 @@ ALGORITHM = "HS256"
 password_hasher = PasswordHash.recommended()
 # Checked when the account does not exist, so that both cases take the same time
 UNUSABLE_HASH = password_hasher.hash(secrets.token_hex())
+
+# Each check needs 64 MB of memory and a lot of the processor, so the rest waits
+hashing = Semaphore(4)
 
 TokenType = Literal["access", "refresh"]
 
@@ -30,11 +34,13 @@ class Token:
 
 
 def hash_password(password: str) -> str:
-    return password_hasher.hash(password)
+    with hashing:
+        return password_hasher.hash(password)
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return password_hasher.verify(password, password_hash)
+    with hashing:
+        return password_hasher.verify(password, password_hash)
 
 
 def generate_otp() -> str:

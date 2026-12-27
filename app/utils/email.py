@@ -11,7 +11,7 @@ logger = logging.getLogger("uvicorn.error")
 def send_email(to: str, subject: str, body: str) -> None:
     """Send an email. Runs in the background, so a failure is logged and not raised."""
     if not settings.smtp_host:
-        # Only possible on a developer's computer, see check_email_settings in core/config.py
+        # Only possible on a developer's computer, see check_settings in core/config.py
         logger.warning("Email is not set up. Message for %s: %s", to, body)
         return
 

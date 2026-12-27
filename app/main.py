@@ -1,3 +1,7 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from anyio.to_thread import current_default_thread_limiter
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,8 +15,21 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.schemas.common import ErrorResponse, FieldError, Message
 
+# Most threads only wait for the database or for OpenAI. The default of 40 is too few for that.
+THREADS = 200
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    current_default_thread_limiter().total_tokens = THREADS
+    # Without this folder a missing photo is a server error instead of "not found"
+    (settings.upload_dir / "photos").mkdir(parents=True, exist_ok=True)
+    yield
+
+
 app = FastAPI(
     title="OPEN STOKEN AI",
+    lifespan=lifespan,
     responses={"4XX": {"model": ErrorResponse}, "5XX": {"model": ErrorResponse}},
 )
 

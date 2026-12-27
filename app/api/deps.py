@@ -1,4 +1,5 @@
-from collections.abc import Iterator
+from asyncio import Semaphore
+from collections.abc import AsyncIterator, Iterator
 from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException, status
@@ -12,7 +13,17 @@ from app.services import auth as auth_service
 from app.services import menus as menus_service
 
 
-def get_db() -> Iterator[Session]:
+# How many requests may work at the same time. It must stay below THREADS in main.py: a request
+# that waits for a database connection keeps a thread, and if all threads wait nobody can finish.
+turns = Semaphore(150)
+
+
+async def wait_for_turn() -> AsyncIterator[None]:
+    async with turns:
+        yield
+
+
+def get_db(turn: Annotated[None, Depends(wait_for_turn)]) -> Iterator[Session]:
     """Give each request its own session and close it afterwards."""
     with SessionLocal() as session:
         yield session

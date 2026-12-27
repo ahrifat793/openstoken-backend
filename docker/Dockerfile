@@ -10,6 +10,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 RUN useradd --create-home appuser
 COPY --chown=appuser:appuser . .
+# Not in the image itself, but the app must be able to write here
+RUN mkdir -p uploads && chown appuser:appuser uploads
 USER appuser
 
 EXPOSE 8000
