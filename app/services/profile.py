@@ -9,12 +9,15 @@ from app.models import (
     Department,
     RatingPoint,
     Skill,
+    StudentCourse,
     StudentProfile,
+    StudentSemester,
     StudentSkill,
     User,
     UserSettings,
 )
 from app.schemas.profile import (
+    ProfileCourse,
     ProfileChanges,
     ProfileOut,
     SettingsChanges,
@@ -31,12 +34,29 @@ def get_profile(db: Session, user: User) -> ProfileOut:
     profile = ProfileOut.model_validate(user)
     if user.role == "student":
         profile.rating_points = get_rating_points(db, user.id)
+        profile.courses = list_courses(db, user.id)
     return profile
 
 
 def get_rating_points(db: Session, user_id: int) -> int:
     total = select(func.coalesce(func.sum(RatingPoint.points), 0))
     return db.scalar(total.where(RatingPoint.user_id == user_id))
+
+
+def list_courses(db: Session, user_id: int) -> list[ProfileCourse]:
+    """All courses of the student, the newest semester first."""
+    rows = db.execute(
+        select(
+            StudentCourse.course_code,
+            StudentCourse.course_name,
+            StudentSemester.semester_no,
+            StudentCourse.is_completed,
+        )
+        .join(StudentCourse.semester)
+        .where(StudentSemester.user_id == user_id)
+        .order_by(StudentSemester.semester_no.desc(), StudentCourse.id)
+    )
+    return [ProfileCourse.model_validate(row) for row in rows]
 
 
 def update_profile(db: Session, user: User, changes: ProfileChanges) -> None:

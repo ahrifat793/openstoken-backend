@@ -45,9 +45,17 @@ class UserInfo(FromModel):
     joined_at: datetime = Field(validation_alias="created_at")
 
 
+class ProfileCourse(FromModel):
+    course_code: str
+    course_name: str
+    semester_no: int
+    is_completed: bool
+
+
 class ProfileOut(UserInfo):
-    # Only students earn points
+    # Only students have points and courses
     rating_points: int | None = None
+    courses: list[ProfileCourse] | None = None
 
 
 class ProfileChanges(Changes):
