@@ -22,6 +22,7 @@ from app.schemas.jobs import ResumeContent
 
 TASK_POINTS = 10
 RESUME_POINTS = 50
+INTERVIEW_POINTS = 30
 
 # Every student starts with these. They finish by themselves when the work is done.
 RESUME_TASK = "Complete your resume"
@@ -127,6 +128,25 @@ def finish_resume(db: Session, user_id: int, resume_id: int) -> None:
     finish_starting_task(db, user_id, RESUME_TASK)
     add_activity(
         db, user_id, activity_type="resume", title="Completed your resume", reference_id=resume_id
+    )
+
+
+def finish_interview(db: Session, user_id: int, interview_id: int, role: str) -> None:
+    """Every finished interview gives points, practising again is good."""
+    add_points(
+        db,
+        user_id,
+        source_type="mock_interview",
+        source_id=interview_id,
+        points=INTERVIEW_POINTS,
+    )
+    finish_starting_task(db, user_id, INTERVIEW_TASK)
+    add_activity(
+        db,
+        user_id,
+        activity_type="interview",
+        title=f"Finished a mock interview: {role}",
+        reference_id=interview_id,
     )
 
 

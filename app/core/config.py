@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     study_plan_model: str = "gpt-6-luna"
     improvement_plan_model: str = "gpt-6-luna"
     career_model: str = "gpt-6-luna"
+    resume_score_model: str = "gpt-6-luna"
+    interview_model: str = "gpt-6-luna"
     chat_daily_limit: int = 50
     # For each of the other AI services
     ai_daily_limit: int = 5

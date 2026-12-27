@@ -7,6 +7,6 @@ class AiJobOut(FromModel):
     id: str
     service: str
     status: Literal["running", "completed", "failed"]
-    # The id of the saved plan, score or analysis, when it is completed
+    # When it is completed: the id of the plan, analysis or interview, or of the scored resume
     result_id: int | None
     error: str | None

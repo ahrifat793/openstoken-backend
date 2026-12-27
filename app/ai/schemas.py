@@ -54,3 +54,30 @@ class CareerAnswer(BaseModel):
         if len({career.name.lower() for career in self.careers}) < len(self.careers):
             raise ValueError("The careers must be different")
         return self
+
+
+class ResumeScoreAnswer(BaseModel):
+    # The backend adds these up to a score out of 100
+    skills_score: Annotated[int, Field(ge=0, le=30)]
+    experience_score: Annotated[int, Field(ge=0, le=30)]
+    structure_score: Annotated[int, Field(ge=0, le=20)]
+    writing_score: Annotated[int, Field(ge=0, le=20)]
+    strengths: Annotated[list[ai_text(500)], Field(min_length=1, max_length=4)]
+    improvements: Annotated[list[ai_text(700)], Field(min_length=2, max_length=6)]
+
+
+class FirstQuestion(BaseModel):
+    question: ai_text(1000)
+
+
+class AnswerReview(BaseModel):
+    score: Annotated[int, Field(ge=0, le=100)]
+    feedback: ai_text(2000)
+
+
+class NextQuestion(AnswerReview):
+    next_question: ai_text(1000)
+
+
+class LastReview(AnswerReview):
+    overall_feedback: ai_text(3000)

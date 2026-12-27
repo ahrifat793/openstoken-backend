@@ -53,13 +53,30 @@ def start_job(user_id: int, service: str, work: Callable[[], int]) -> Job:
     """Run the work in the background. It returns the id of the row it saved."""
     take_turn(user_id, service)
     job = Job(user_id=user_id, service=service)
-    with lock:
-        too_old = datetime.now(UTC) - KEEP_FINISHED
-        for old in [job for job in jobs.values() if job.finished_at and job.finished_at < too_old]:
-            del jobs[old.id]
-        jobs[job.id] = job
+    keep(job)
     workers.submit(run, job, work)
     return job
+
+
+def finished_job(user_id: int, service: str, result_id: int) -> Job:
+    """For a result that is already there, so the website can treat it like any other job."""
+    job = Job(
+        user_id=user_id,
+        service=service,
+        status="completed",
+        result_id=result_id,
+        finished_at=datetime.now(UTC),
+    )
+    keep(job)
+    return job
+
+
+def keep(job: Job) -> None:
+    with lock:
+        too_old = datetime.now(UTC) - KEEP_FINISHED
+        for old in [old for old in jobs.values() if old.finished_at and old.finished_at < too_old]:
+            del jobs[old.id]
+        jobs[job.id] = job
 
 
 def run(job: Job, work: Callable[[], int]) -> None:

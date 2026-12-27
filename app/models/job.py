@@ -40,7 +40,9 @@ class Resume(Base):
     updated_at: Mapped[UpdatedAt]
 
     scores: Mapped[list["ResumeScore"]] = relationship(
-        order_by="ResumeScore.created_at.desc()", cascade="all, delete-orphan", passive_deletes=True
+        order_by="[ResumeScore.created_at.desc(), ResumeScore.id.desc()]",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
 
