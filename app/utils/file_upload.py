@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 from typing import BinaryIO
 
 from fastapi import HTTPException, status
@@ -51,5 +52,9 @@ def save_image(file: BinaryIO, folder: str) -> str:
     )
 
 
+def get_upload_path(url: str) -> Path:
+    return settings.upload_dir / url.removeprefix("/uploads/")
+
+
 def delete_upload(url: str) -> None:
-    (settings.upload_dir / url.removeprefix("/uploads/")).unlink(missing_ok=True)
+    get_upload_path(url).unlink(missing_ok=True)

@@ -53,8 +53,10 @@ class ProfileCourse(FromModel):
 
 
 class ProfileOut(UserInfo):
-    # Only students have points and courses
+    # Only students have these
     rating_points: int | None = None
+    # Total progress in percent
+    progress: int | None = None
     courses: list[ProfileCourse] | None = None
 
 

@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     Department,
-    RatingPoint,
     Skill,
     StudentCourse,
     StudentProfile,
@@ -25,6 +24,7 @@ from app.schemas.profile import (
     StudentProfileOut,
     StudentSkillItem,
 )
+from app.services.tasks import create_starting_tasks, get_progress, get_rating_points
 from app.utils.file_upload import delete_upload, save_image
 
 # --- Profile ---
@@ -34,13 +34,9 @@ def get_profile(db: Session, user: User) -> ProfileOut:
     profile = ProfileOut.model_validate(user)
     if user.role == "student":
         profile.rating_points = get_rating_points(db, user.id)
+        profile.progress = get_progress(db, user.id).percent
         profile.courses = list_courses(db, user.id)
     return profile
-
-
-def get_rating_points(db: Session, user_id: int) -> int:
-    total = select(func.coalesce(func.sum(RatingPoint.points), 0))
-    return db.scalar(total.where(RatingPoint.user_id == user_id))
 
 
 def list_courses(db: Session, user_id: int) -> list[ProfileCourse]:
@@ -143,6 +139,7 @@ def save_student_profile(db: Session, user: User, data: StudentProfileIn) -> Stu
     db.refresh(user, with_for_update=True)
     if user.student_profile is None:
         user.student_profile = StudentProfile()
+        create_starting_tasks(db, user.id)
     user.student_profile.current_year = data.current_year
     user.student_profile.current_semester = data.current_semester
     user.student_profile.interests = data.interests
