@@ -174,7 +174,7 @@ def test_nobody_can_reach_the_resume_of_someone_else(client: TestClient, student
         url = f"{API}/{mine}{path}"
         assert client.request(method, url, json={"title": "x"}).status_code == 401
         assert client.request(method, url, json={"title": "x"}, headers=other).status_code == 404
-        assert client.request(method, url, json={"title": "x"}, headers=admin).status_code == 403
+        assert client.request(method, url, json={"title": "x"}, headers=admin).status_code == 404
     assert client.get(API, headers=other).json() == []
 
 

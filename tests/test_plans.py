@@ -210,12 +210,12 @@ def test_wrong_input(client: TestClient, student, goal: str, days: int):
     assert study(client, student[1], goal, days).status_code == 422
 
 
-def test_only_students_and_only_their_own(client: TestClient, student, make_user):
+def test_only_their_own(client: TestClient, student, make_user):
     study(client, student[1])
     _, other = make_user("other@seu.edu.bd")
     _, admin = make_user("admin@seu.edu.bd", role="admin")
     assert client.get(STUDY, headers=other).json() == []
     for url in (STUDY, IMPROVE):
-        for headers, status in ((None, 401), (admin, 403)):
-            assert client.get(url, headers=headers).status_code == status
-            assert client.post(url, json={}, headers=headers).status_code == status
+        assert client.get(url, headers=admin).json() == []
+        assert client.get(url).status_code == 401
+        assert client.post(url, json={}).status_code == 401

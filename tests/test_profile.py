@@ -74,10 +74,10 @@ def test_profile_has_total_points_and_no_password(client: TestClient, db: Sessio
     assert "secret-hash" not in response.text
 
 
-def test_points_are_zero_for_a_new_student_and_missing_for_an_admin(client, student, make_user):
+def test_points_are_zero_for_new_users(client, student, make_user):
     _, admin = make_user("admin@seu.edu.bd", role="admin")
     assert client.get(f"{API}/me", headers=student).json()["rating_points"] == 0
-    assert client.get(f"{API}/me", headers=admin).json()["rating_points"] is None
+    assert client.get(f"{API}/me", headers=admin).json()["rating_points"] == 0
 
 
 def test_update_profile(client: TestClient, db: Session, student):
@@ -184,8 +184,9 @@ def test_guessing_the_current_password_locks_it(client: TestClient, make_user):
 def test_settings_start_with_defaults_and_can_change(client: TestClient, db: Session, student):
     url = f"{API}/me/settings"
     defaults = {"dark_mode": False, "language": "en", "email_notification": True}
-    assert client.get(url, headers=student).json() == defaults
+    assert client.get(url, headers=student).json() == defaults | {"is_saved": False}
 
+    defaults["is_saved"] = True
     saved = client.patch(url, json={"language": "bn"}, headers=student)
     assert saved.json() == defaults | {"language": "bn"}
     saved = client.patch(url, json={"dark_mode": True}, headers=student)
@@ -196,7 +197,12 @@ def test_settings_start_with_defaults_and_can_change(client: TestClient, db: Ses
 
 def test_settings_can_be_changed_before_they_are_read(client: TestClient, student):
     saved = client.patch(f"{API}/me/settings", json={"dark_mode": True}, headers=student)
-    assert saved.json() == {"dark_mode": True, "language": "en", "email_notification": True}
+    assert saved.json() == {
+        "is_saved": True,
+        "dark_mode": True,
+        "language": "en",
+        "email_notification": True,
+    }
 
 
 @pytest.mark.parametrize("body", [{"language": "fr"}, {"dark_mode": None}, {"theme": "dark"}])
@@ -271,10 +277,10 @@ def test_wrong_student_profile_is_rejected(client: TestClient, student, changes:
     assert saved["is_filled"] is False
 
 
-def test_admin_has_no_student_profile(client: TestClient, make_user):
+def test_admin_can_have_a_student_profile(client: TestClient, make_user):
     _, admin = make_user("admin@seu.edu.bd", role="admin")
-    assert client.get(f"{API}/me/student-profile", headers=admin).status_code == 403
-    assert save_form(client, admin).status_code == 403
+    assert client.get(f"{API}/me/student-profile", headers=admin).json()["is_filled"] is False
+    assert save_form(client, admin).json()["is_filled"] is True
 
 
 def test_lists(client: TestClient, student):

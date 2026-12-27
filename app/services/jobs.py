@@ -20,7 +20,12 @@ ROLE_WORDS = {"engineer", "engineering", "developer", "development"}
 def list_jobs(
     db: Session, user: User, *, job_type: JobType | None, is_open: bool | None, search: str
 ) -> list[JobOut]:
-    """Students see open jobs, the best matches first. Admins see every job, newest first."""
+    """Open jobs have the best matches for this user first.
+
+    Only admins can also see the ended ones, and they get the full list with the newest first.
+    """
+    if user.role == "student" and is_open is None:
+        is_open = True
     query = select(Job).order_by(Job.id.desc())
     if job_type:
         query = query.where(Job.type == job_type)
@@ -36,7 +41,7 @@ def list_jobs(
             )
         )
     jobs = db.scalars(query).all()
-    if user.role != "student":
+    if not is_open:
         return [to_output(job) for job in jobs]
 
     profile = get_student_profile(db, user)

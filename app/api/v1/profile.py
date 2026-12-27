@@ -1,6 +1,6 @@
 from fastapi import APIRouter, UploadFile
 
-from app.api.deps import CurrentStudent, CurrentUser, SessionDep
+from app.api.deps import CurrentUser, SessionDep
 from app.schemas.auth import LoginTokens
 from app.schemas.profile import (
     ChangePasswordRequest,
@@ -44,24 +44,24 @@ def change_password(body: ChangePasswordRequest, db: SessionDep, user: CurrentUs
     )
 
 
-@router.get("/me/settings", response_model=SettingsOut)
-def get_settings(db: SessionDep, user: CurrentUser):
+@router.get("/me/settings")
+def get_settings(db: SessionDep, user: CurrentUser) -> SettingsOut:
     return profile_service.get_settings(db, user)
 
 
-@router.patch("/me/settings", response_model=SettingsOut)
-def update_settings(body: SettingsChanges, db: SessionDep, user: CurrentUser):
+@router.patch("/me/settings")
+def update_settings(body: SettingsChanges, db: SessionDep, user: CurrentUser) -> SettingsOut:
     return profile_service.update_settings(db, user, body)
 
 
 @router.get("/me/student-profile")
-def get_student_profile(db: SessionDep, user: CurrentStudent) -> StudentProfileOut:
+def get_student_profile(db: SessionDep, user: CurrentUser) -> StudentProfileOut:
     return profile_service.get_student_profile(db, user)
 
 
 @router.put("/me/student-profile")
 def save_student_profile(
-    body: StudentProfileIn, db: SessionDep, user: CurrentStudent
+    body: StudentProfileIn, db: SessionDep, user: CurrentUser
 ) -> StudentProfileOut:
     return profile_service.save_student_profile(db, user, body)
 

@@ -100,7 +100,7 @@ def test_students_never_see_expired_jobs(client: TestClient, admin, student, add
     assert titles(client, student, is_open=False) == []
     assert titles(client, admin[1]) == ["Tomorrow", "Today", "Yesterday"]
     assert titles(client, admin[1], is_open=False) == ["Yesterday"]
-    assert titles(client, admin[1], is_open=True) == ["Tomorrow", "Today"]
+    assert titles(client, admin[1], is_open=True) == ["Today", "Tomorrow"]
 
 
 def test_the_date_is_the_one_in_bangladesh(monkeypatch: pytest.MonkeyPatch):
@@ -148,6 +148,10 @@ def test_matching_jobs_come_first(client: TestClient, admin, student, add_job):
         ("Backend Developer", True),
         ("Accountant", False),
     ]
+    # The matches of an admin come from their own profile, and only in the list of open jobs
+    client.put(f"{API}/me/student-profile", json=form, headers=admin[1])
+    assert titles(client, admin[1], is_open=True)[0] == "Web Team Member"
+    assert titles(client, admin[1])[0] == "Web Team Member"  # the newest
     assert not any(j["suits_you"] for j in client.get(f"{API}/jobs", headers=admin[1]).json())
 
 

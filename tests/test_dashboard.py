@@ -184,9 +184,10 @@ def test_only_the_student_can_see_and_finish_their_tasks(
     _, other = make_user("other@seu.edu.bd")
     _, admin = make_user("admin@seu.edu.bd", role="admin")
     assert finish(client, other, task_id).status_code == 404
-    assert finish(client, admin, task_id).status_code == 403
+    assert finish(client, admin, task_id).status_code == 404
     assert get(client, other, "/tasks") == []
     for path in ("/dashboard", "/tasks", "/job-preparation"):
         assert client.get(f"{API}{path}").status_code == 401
-        assert client.get(f"{API}{path}", headers=admin).status_code == 403
+        assert client.get(f"{API}{path}", headers=admin).status_code == 200
+    assert get(client, admin, "/tasks") == []
     assert db.get(Task, task_id).completed_at is None

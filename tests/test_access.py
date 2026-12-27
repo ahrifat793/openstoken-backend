@@ -3,8 +3,10 @@
 import re
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.main import app
+from app.models import Menu, UserMenu
 
 PUBLIC = {
     f"POST /auth/{name}"
@@ -23,8 +25,8 @@ ADMIN_ONLY = re.compile(
     r"|(POST|PATCH|DELETE) /(jobs|resources)\b"
 )
 EVERYONE = re.compile(
-    r"\w+ /(me|me/photo|me/password|me/settings|me/menus|departments|skills|social-links)$"
-    r"|GET /(jobs|resources|resource-categories)$|POST /auth/logout"
+    r"\w+ /(me|me/photo|me/password|me/settings|me/student-profile|me/menus|departments|skills)$"
+    r"|POST /auth/logout"
 )
 
 
@@ -52,7 +54,7 @@ def test_only_signing_in_works_without_an_account(client: TestClient):
     assert open_apis == PUBLIC
 
 
-def test_each_role_only_reaches_its_own_apis(client: TestClient, make_user):
+def test_students_reach_no_admin_api(client: TestClient, make_user):
     _, student = make_user("student@seu.edu.bd")
     _, admin = make_user("admin@seu.edu.bd", role="admin")
     wrong = []
@@ -62,11 +64,24 @@ def test_each_role_only_reaches_its_own_apis(client: TestClient, make_user):
             continue
         student_in = call(client, method, path, student) != 403
         admin_in = call(client, method, path, admin) != 403
-        if EVERYONE.match(name):
-            expected = (True, True)
-        else:
-            is_admin_api = ADMIN_ONLY.match(name) is not None
-            expected = (not is_admin_api, is_admin_api)
-        if (student_in, admin_in) != expected:
+        # Admins get every menu, so they can also use the pages of the students
+        if (student_in, admin_in) != (ADMIN_ONLY.match(name) is None, True):
             wrong.append((name, "student", student_in, "admin", admin_in))
+    assert wrong == []
+
+
+def test_without_menus_only_the_common_apis_work(client: TestClient, db, make_user):
+    """An admin has no free pass either: the menu decides."""
+    user, headers = make_user("admin@seu.edu.bd", role="admin")
+    menus = db.scalars(select(Menu).where(Menu.slug.not_in(["settings", "menus"])))
+    db.add_all(UserMenu(user_id=user.id, menu_id=menu.id, is_allowed=False) for menu in menus)
+    db.commit()
+    wrong = []
+    for method, path in all_apis():
+        name = f"{method} {path}"
+        if name in PUBLIC or re.match(r"\w+ /(menus|role-menus|users$|users/{user_id}/menus)", name):
+            continue
+        is_open = call(client, method, path, headers) != 403
+        if is_open != (EVERYONE.match(name) is not None):
+            wrong.append((name, is_open))
     assert wrong == []

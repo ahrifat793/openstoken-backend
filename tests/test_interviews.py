@@ -185,7 +185,7 @@ def test_only_the_owner(client: TestClient, db: Session, student, make_user):
     _, other = make_user("other@seu.edu.bd")
     _, admin = make_user("admin@seu.edu.bd", role="admin")
     assert client.get(URL, headers=other).json() == []
-    for headers, status in ((None, 401), (other, 404), (admin, 403)):
+    for headers, status in ((None, 401), (other, 404), (admin, 404)):
         assert client.get(f"{URL}/{interview_id}", headers=headers).status_code == status
         assert send(client, headers, interview_id, 1).status_code == status
     assert db.query(InterviewAnswer).one().answer is None

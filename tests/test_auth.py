@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_admin, get_student
+from app.api.deps import get_admin
 from app.core.config import Settings, settings
 from app.core.security import create_token, read_token
 from app.create_admin import NewAdmin, create_admin
@@ -309,14 +309,12 @@ def test_logout_clears_expired_tokens_from_the_blacklist(
 # --- Roles, first admin and email ---
 
 
-def test_student_and_admin_checks():
+def test_admin_check():
     student, admin = User(role="student"), User(role="admin")
-    assert get_student(student) is student
     assert get_admin(admin) is admin
-    for check, wrong_user in ((get_admin, student), (get_student, admin)):
-        with pytest.raises(HTTPException) as error:
-            check(wrong_user)
-        assert error.value.status_code == 403
+    with pytest.raises(HTTPException) as error:
+        get_admin(student)
+    assert error.value.status_code == 403
 
 
 def test_first_admin_can_sign_in(client: TestClient, db: Session):

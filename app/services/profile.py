@@ -20,6 +20,7 @@ from app.schemas.profile import (
     ProfileChanges,
     ProfileOut,
     SettingsChanges,
+    SettingsOut,
     StudentProfileIn,
     StudentProfileOut,
     StudentSkillItem,
@@ -32,10 +33,9 @@ from app.utils.file_upload import delete_upload, save_image
 
 def get_profile(db: Session, user: User) -> ProfileOut:
     profile = ProfileOut.model_validate(user)
-    if user.role == "student":
-        profile.rating_points = get_rating_points(db, user.id)
-        profile.progress = get_progress(db, user.id).percent
-        profile.courses = list_courses(db, user.id)
+    profile.rating_points = get_rating_points(db, user.id)
+    profile.progress = get_progress(db, user.id).percent
+    profile.courses = list_courses(db, user.id)
     return profile
 
 
@@ -87,27 +87,25 @@ def change_photo(db: Session, user: User, file: BinaryIO) -> None:
 # --- Settings ---
 
 
-def get_settings(db: Session, user: User) -> UserSettings:
-    """The first call creates the settings with the database defaults."""
-    query = select(UserSettings).where(UserSettings.user_id == user.id)
-    user_settings = db.scalar(query)
-    if user_settings is None:
-        db.execute(
-            insert(UserSettings)
-            .values(user_id=user.id)
-            .on_conflict_do_nothing(index_elements=["user_id"])
+def get_settings(db: Session, user: User) -> SettingsOut:
+    saved = db.scalar(select(UserSettings).where(UserSettings.user_id == user.id))
+    if saved is None:
+        return SettingsOut(is_saved=False, dark_mode=False, language="en", email_notification=True)
+    return SettingsOut.model_validate(saved)
+
+
+def update_settings(db: Session, user: User, changes: SettingsChanges) -> SettingsOut:
+    """The first change creates the settings. The rest gets the database defaults."""
+    values = changes.model_dump(exclude_unset=True)
+    db.execute(
+        insert(UserSettings)
+        .values(user_id=user.id, **values)
+        .on_conflict_do_update(
+            index_elements=["user_id"], set_={**values, "updated_at": func.now()}
         )
-        db.commit()
-        user_settings = db.scalar(query)
-    return user_settings
-
-
-def update_settings(db: Session, user: User, changes: SettingsChanges) -> UserSettings:
-    user_settings = get_settings(db, user)
-    for field, value in changes.model_dump(exclude_unset=True).items():
-        setattr(user_settings, field, value)
+    )
     db.commit()
-    return user_settings
+    return get_settings(db, user)
 
 
 # --- Student profile and skills ---

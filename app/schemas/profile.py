@@ -53,11 +53,10 @@ class ProfileCourse(FromModel):
 
 
 class ProfileOut(UserInfo):
-    # Only students have these
-    rating_points: int | None = None
+    rating_points: int = 0
     # Total progress in percent
-    progress: int | None = None
-    courses: list[ProfileCourse] | None = None
+    progress: int = 0
+    courses: list[ProfileCourse] = []
 
 
 class ProfileChanges(Changes):
@@ -73,6 +72,8 @@ class ChangePasswordRequest(BaseModel):
 
 
 class SettingsOut(FromModel):
+    # False until the user changes a setting for the first time
+    is_saved: bool = True
     dark_mode: bool
     language: Language
     email_notification: bool

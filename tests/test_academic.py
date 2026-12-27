@@ -233,11 +233,11 @@ def test_profile_shows_the_courses(client: TestClient, student, make_user):
         ("CSE101", 1, True),
     ]
     _, admin = make_user("admin@seu.edu.bd", role="admin")
-    assert client.get("/api/v1/me", headers=admin).json()["courses"] is None
+    assert client.get("/api/v1/me", headers=admin).json()["courses"] == []
 
 
-def test_admins_and_visitors_have_no_results(client: TestClient, make_user):
+def test_visitors_have_no_results_and_admins_only_their_own(client: TestClient, make_user):
     _, admin = make_user("admin@seu.edu.bd", role="admin")
     for path in ("overview", "semesters", "activities"):
         assert client.get(f"{API}/{path}").status_code == 401
-        assert client.get(f"{API}/{path}", headers=admin).status_code == 403
+        assert client.get(f"{API}/{path}", headers=admin).status_code == 200

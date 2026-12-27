@@ -113,5 +113,5 @@ def test_only_the_owner_can_see_it(client: TestClient, student, make_user):
     _, other = make_user("other@seu.edu.bd")
     _, admin = make_user("admin@seu.edu.bd", role="admin")
     assert client.get(API, headers=other).json() == []
-    for headers, status in ((None, 401), (other, 404), (admin, 403)):
+    for headers, status in ((None, 401), (other, 404), (admin, 404)):
         assert client.get(f"{API}/{analysis_id}", headers=headers).status_code == status

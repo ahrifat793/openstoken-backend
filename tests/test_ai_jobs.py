@@ -43,7 +43,7 @@ def test_job_runs_in_the_background(client: TestClient, make_user):
     }
     assert client.get(url).status_code == 401
     assert client.get(url, headers=other).status_code == 404
-    assert client.get(url, headers=admin).status_code == 403
+    assert client.get(url, headers=admin).status_code == 404
     assert client.get(f"{API}/unknown", headers=headers).status_code == 404
 
     # The same work can't run twice, other work can

@@ -278,12 +278,12 @@ def test_only_the_owner_can_use_a_chat(client: TestClient, db: Session, student,
     _, other = make_user("other@seu.edu.bd")
     _, admin = make_user("admin@seu.edu.bd", role="admin")
     url = f"{API}/ai/chats/{chat_id}/messages"
-    for headers, status in ((None, 401), (other, 404), (admin, 403)):
+    for headers, status in ((None, 401), (other, 404), (admin, 404)):
         assert client.get(url, headers=headers).status_code == status
         assert ask(client, headers, chat_id).status_code == status
     for path in ("/ai/chats", "/popular-questions"):
         assert client.get(f"{API}{path}").status_code == 401
-        assert client.get(f"{API}{path}", headers=admin).status_code == 403
+        assert client.get(f"{API}{path}", headers=admin).status_code == 200
     assert db.query(ChatSession).count() == 1
 
 

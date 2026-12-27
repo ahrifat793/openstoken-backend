@@ -158,6 +158,6 @@ def test_only_the_owner(client: TestClient, db: Session, student, make_user):
     resume_id = create(client, student)
     _, other = make_user("other@seu.edu.bd")
     _, admin = make_user("admin@seu.edu.bd", role="admin")
-    for headers, status in ((None, 401), (other, 404), (admin, 403)):
+    for headers, status in ((None, 401), (other, 404), (admin, 404)):
         assert score(client, headers, resume_id).status_code == status
     assert db.query(Resume).one().scores == []

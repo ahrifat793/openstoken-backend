@@ -5,11 +5,9 @@ from fastapi import APIRouter, Depends, Query, Response, UploadFile, status
 
 from app.api.deps import (
     CurrentAdmin,
-    CurrentStudent,
     CurrentUser,
     SessionDep,
     get_admin,
-    get_student,
     needs_menu,
 )
 from app.schemas.ai_jobs import AiJobOut
@@ -31,7 +29,7 @@ from app.services import resumes as resumes_service
 
 router = APIRouter(tags=["Jobs and resumes"])
 can_manage = [Depends(get_admin), needs_menu("manage-jobs")]
-can_prepare = [Depends(get_student), needs_menu("jobs")]
+can_prepare = [needs_menu("jobs")]
 
 
 @router.get("/jobs", dependencies=[needs_menu("jobs", "manage-jobs")])
@@ -42,7 +40,10 @@ def list_jobs(
     is_open: bool | None = None,
     search: Annotated[str, Query(max_length=100)] = "",
 ) -> list[JobOut]:
-    """Students only get open jobs, the best matches first. `search`: title and company."""
+    """Students only get open jobs. `search`: title and company.
+
+    With `is_open=true` the best matches for the user come first.
+    """
     return jobs_service.list_jobs(db, user, job_type=type, is_open=is_open, search=search)
 
 
@@ -66,36 +67,36 @@ def delete_job(job_id: RowId, db: SessionDep) -> Message:
 
 
 @router.get("/resumes", dependencies=can_prepare)
-def list_resumes(db: SessionDep, user: CurrentStudent) -> list[ResumeSummary]:
+def list_resumes(db: SessionDep, user: CurrentUser) -> list[ResumeSummary]:
     return resumes_service.list_resumes(db, user)
 
 
 @router.post("/resumes", status_code=status.HTTP_201_CREATED, dependencies=can_prepare)
-def create_resume(body: NewResume, db: SessionDep, user: CurrentStudent) -> ResumeOut:
+def create_resume(body: NewResume, db: SessionDep, user: CurrentUser) -> ResumeOut:
     return resumes_service.create_resume(db, user, body)
 
 
 @router.post("/resumes/upload", status_code=status.HTTP_201_CREATED, dependencies=can_prepare)
-def upload_resume(resume: UploadFile, db: SessionDep, user: CurrentStudent) -> ResumeOut:
+def upload_resume(resume: UploadFile, db: SessionDep, user: CurrentUser) -> ResumeOut:
     """A PDF with real text, up to 5 MB and 10 pages."""
     return resumes_service.upload_resume(db, user, resume)
 
 
 @router.get("/resumes/{resume_id}", dependencies=can_prepare)
-def get_resume(resume_id: RowId, db: SessionDep, user: CurrentStudent) -> ResumeOut:
+def get_resume(resume_id: RowId, db: SessionDep, user: CurrentUser) -> ResumeOut:
     return resumes_service.resume_output(resumes_service.get_resume(db, user, resume_id))
 
 
 @router.patch("/resumes/{resume_id}", dependencies=can_prepare)
 def update_resume(
-    resume_id: RowId, body: ResumeChanges, db: SessionDep, user: CurrentStudent
+    resume_id: RowId, body: ResumeChanges, db: SessionDep, user: CurrentUser
 ) -> ResumeOut:
     """Only the sections that are sent change."""
     return resumes_service.update_resume(db, user, resume_id, body)
 
 
 @router.get("/resumes/{resume_id}/download", dependencies=can_prepare)
-def download_resume(resume_id: RowId, db: SessionDep, user: CurrentStudent) -> Response:
+def download_resume(resume_id: RowId, db: SessionDep, user: CurrentUser) -> Response:
     file_name, pdf = resumes_service.download_resume(db, user, resume_id)
     disposition = f"attachment; filename*=UTF-8''{quote(file_name, safe='')}"
     return Response(
@@ -109,7 +110,7 @@ def download_resume(resume_id: RowId, db: SessionDep, user: CurrentStudent) -> R
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=can_prepare,
 )
-def start_resume_score(resume_id: RowId, db: SessionDep, user: CurrentStudent):
+def start_resume_score(resume_id: RowId, db: SessionDep, user: CurrentUser):
     """Follow it with `GET /ai/jobs/{job_id}`, then the score is in `GET /resumes/{resume_id}`.
 
     A resume that did not change keeps its score, then the job is `completed` right away.
@@ -126,19 +127,19 @@ def start_resume_score(resume_id: RowId, db: SessionDep, user: CurrentStudent):
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=can_prepare,
 )
-def start_interview(body: NewInterview, db: SessionDep, user: CurrentStudent):
+def start_interview(body: NewInterview, db: SessionDep, user: CurrentUser):
     """When the job is completed, `GET /ai/interviews/{interview_id}` has the first question."""
     return interviews_service.start_interview(db, user, body.target_role)
 
 
 @router.get("/ai/interviews", dependencies=can_prepare)
-def list_interviews(db: SessionDep, user: CurrentStudent) -> list[InterviewSummary]:
+def list_interviews(db: SessionDep, user: CurrentUser) -> list[InterviewSummary]:
     """The newest first. One without `completed_at` can be continued."""
     return interviews_service.list_interviews(db, user)
 
 
 @router.get("/ai/interviews/{interview_id}", dependencies=can_prepare)
-def get_interview(interview_id: RowId, db: SessionDep, user: CurrentStudent) -> InterviewOut:
+def get_interview(interview_id: RowId, db: SessionDep, user: CurrentUser) -> InterviewOut:
     """The question without an answer is the next one."""
     return interviews_service.get_interview_output(db, user, interview_id)
 
@@ -149,6 +150,6 @@ def get_interview(interview_id: RowId, db: SessionDep, user: CurrentStudent) -> 
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=can_prepare,
 )
-def send_answer(interview_id: RowId, body: NewAnswer, db: SessionDep, user: CurrentStudent):
+def send_answer(interview_id: RowId, body: NewAnswer, db: SessionDep, user: CurrentUser):
     """When the job is completed, the interview has the score and the next question."""
     return interviews_service.send_answer(db, user, interview_id, body)
