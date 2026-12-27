@@ -19,7 +19,7 @@ from app.schemas.academic import (
     SemesterOut,
     SemesterResult,
 )
-from app.services.tasks import add_activity
+from app.services.tasks import add_activity, delete_activities
 
 # The lowest marks of each grade, from the highest grade down
 GRADES = [
@@ -37,6 +37,8 @@ GRADES = [
 # A course below one of these is at risk
 RISK_MARKS = 50
 RISK_ATTENDANCE = 70
+
+RESULT_ACTIVITY = "semester_result"
 
 
 # --- Calculations ---
@@ -163,6 +165,13 @@ def update_semester(
     return semester_output(semester)
 
 
+def delete_semester(db: Session, user: User, semester_id: int) -> None:
+    semester = get_semester(db, user, semester_id)
+    delete_activities(db, user.id, RESULT_ACTIVITY, [course.id for course in semester.courses])
+    db.delete(semester)
+    db.commit()
+
+
 def default_name(semester_no: int) -> str:
     return f"Semester {semester_no}"
 
@@ -213,6 +222,13 @@ def update_course(db: Session, user: User, course_id: int, changes: CourseChange
     return save_course(db, user, course, verb if new_result else None)
 
 
+def delete_course(db: Session, user: User, course_id: int) -> None:
+    course = get_course(db, user, course_id)
+    delete_activities(db, user.id, RESULT_ACTIVITY, [course.id])
+    db.delete(course)
+    db.commit()
+
+
 def set_result(course: StudentCourse) -> None:
     """A course is finished as soon as it has marks, and the grade always follows the marks."""
     course.is_completed = course.marks is not None
@@ -227,7 +243,7 @@ def save_course(db: Session, user: User, course: StudentCourse, verb: str | None
         add_activity(
             db,
             user.id,
-            activity_type="semester_result",
+            activity_type=RESULT_ACTIVITY,
             title=f"{verb} {course.course_name} result",
             reference_id=course.id,
         )

@@ -182,6 +182,35 @@ def test_update_a_semester_and_move_a_course(client: TestClient, student):
     ]
 
 
+def test_delete_a_course_and_a_semester(client: TestClient, student):
+    first = add_semester(client, student, 1)
+    second = add_semester(client, student, 2)
+    add_course(client, student, first, "CSE101", marks=80)
+    wrong = add_course(client, student, first, "CSE102", marks=40).json()
+    add_course(client, student, second, "CSE201", marks=60)
+    add_course(client, student, second, "CSE202")
+
+    url = f"{API}/courses/{wrong['id']}"
+    assert client.delete(url, headers=student).json() == {"message": "Course deleted."}
+    assert client.delete(url, headers=student).status_code == 404
+    assert overview(client, student)["cgpa"] == 3.5
+    # The line about the wrong course is gone too
+    assert activities(client, student) == [
+        "Added Course CSE201 result",
+        "Added Course CSE101 result",
+    ]
+
+    url = f"{API}/semesters/{second}"
+    assert client.delete(url, headers=student).json() == {"message": "Semester deleted."}
+    assert client.delete(url, headers=student).status_code == 404
+    numbers = overview(client, student)
+    assert (numbers["cgpa"], numbers["total_courses"]) == (4, 1)
+    assert activities(client, student) == ["Added Course CSE101 result"]
+    # Both can be added again
+    add_course(client, student, add_semester(client, student, 2), "CSE201")
+    assert overview(client, student)["total_courses"] == 2
+
+
 def test_students_can_not_reach_each_others_results(client: TestClient, student, make_user):
     _, other = make_user("other@seu.edu.bd")
     mine = add_semester(client, student, 1)
@@ -194,9 +223,12 @@ def test_students_can_not_reach_each_others_results(client: TestClient, student,
         ("PATCH", f"/courses/{course['id']}", {"marks": 1}),
         ("PATCH", f"/courses/{their_course['id']}", {"semester_id": mine}),
         ("PATCH", "/courses/999999", {}),
+        ("DELETE", f"/semesters/{mine}", None),
+        ("DELETE", f"/courses/{course['id']}", None),
     ]:
         assert client.request(method, API + path, json=body, headers=other).status_code == 404
     assert add_course(client, other, mine, "X1").status_code == 404
+    assert overview(client, student)["cgpa"] == 4
     assert overview(client, other)["cgpa"] is None
     assert activities(client, other) == []
     semesters = client.get(f"{API}/semesters", headers=other).json()

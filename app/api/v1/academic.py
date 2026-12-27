@@ -14,7 +14,7 @@ from app.schemas.academic import (
     SemesterOut,
 )
 from app.schemas.ai_jobs import AiJobOut
-from app.schemas.common import RowId
+from app.schemas.common import Message, RowId
 from app.schemas.plans import NewImprovementPlan, PlanOut
 from app.services import academic as academic_service
 from app.services import plans as plans_service
@@ -56,6 +56,13 @@ def update_semester(
     return academic_service.update_semester(db, user, semester_id, body)
 
 
+@router.delete("/semesters/{semester_id}")
+def delete_semester(semester_id: RowId, db: SessionDep, user: CurrentUser) -> Message:
+    """Its courses are deleted too."""
+    academic_service.delete_semester(db, user, semester_id)
+    return Message(message="Semester deleted.")
+
+
 @router.post("/semesters/{semester_id}/courses", status_code=status.HTTP_201_CREATED)
 def add_course(
     semester_id: RowId, body: NewCourse, db: SessionDep, user: CurrentUser
@@ -69,6 +76,12 @@ def update_course(
 ) -> CourseOut:
     """Send `semester_id` to move the course to another semester."""
     return academic_service.update_course(db, user, course_id, body)
+
+
+@router.delete("/courses/{course_id}")
+def delete_course(course_id: RowId, db: SessionDep, user: CurrentUser) -> Message:
+    academic_service.delete_course(db, user, course_id)
+    return Message(message="Course deleted.")
 
 
 @router.get("/activities", response_model=list[ActivityOut])

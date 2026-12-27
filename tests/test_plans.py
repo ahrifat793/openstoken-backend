@@ -219,3 +219,9 @@ def test_only_their_own(client: TestClient, student, make_user):
         assert client.get(url, headers=admin).json() == []
         assert client.get(url).status_code == 401
         assert client.post(url, json={}).status_code == 401
+
+
+def test_course_deleted_while_the_plan_is_written(db: Session, student):
+    plan = plans_service.PlanAnswer(**answer())
+    plans_service.save_plan(db, student[0].id, "improvement", 999999, plan, 14)
+    assert db.query(StudyPlan).one().course_id is None

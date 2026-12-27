@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -177,6 +177,19 @@ def add_activity(
 ) -> None:
     """Add a line to the student's recent activity. The caller saves it with its own changes."""
     db.add(Activity(user_id=user_id, type=activity_type, title=title, reference_id=reference_id))
+
+
+def delete_activities(
+    db: Session, user_id: int, activity_type: str, reference_ids: list[int]
+) -> None:
+    """Take out the lines about something the student deletes. The caller saves it."""
+    db.execute(
+        delete(Activity).where(
+            Activity.user_id == user_id,
+            Activity.type == activity_type,
+            Activity.reference_id.in_(reference_ids),
+        )
+    )
 
 
 def list_activities(db: Session, user_id: int, limit: int) -> list[Activity]:

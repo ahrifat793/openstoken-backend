@@ -13,7 +13,7 @@ from app.ai.prompts import improvement_plan, study_plan
 from app.ai.safety import get_safety_id, remove_contacts
 from app.ai.schemas import PlanAnswer
 from app.core.config import settings
-from app.models import StudyPlan, Task, User
+from app.models import StudentCourse, StudyPlan, Task, User
 from app.schemas.plans import NewStudyPlan
 from app.services.academic import get_course, get_risk_reasons
 from app.services.ai_jobs import (
@@ -118,6 +118,8 @@ def save_plan(
 ) -> int:
     """The plan, its tasks and the activity are saved together, or none of them."""
     start = today()
+    if course_id and db.get(StudentCourse, course_id) is None:
+        course_id = None  # Deleted while the AI was writing
     plan = StudyPlan(
         user_id=user_id,
         type=plan_type,

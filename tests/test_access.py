@@ -46,7 +46,7 @@ def call(client: TestClient, method: str, path: str, headers: dict | None = None
 
 
 def test_number_of_apis():
-    assert len(all_apis()) == 76
+    assert len(all_apis()) == 78
 
 
 def test_only_signing_in_works_without_an_account(client: TestClient):
