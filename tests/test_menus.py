@@ -155,7 +155,8 @@ def test_wrong_user_menus_are_rejected(client, make_user, student, admin, ids):
 def test_admin_without_the_users_menu_can_not_use_its_apis(client, make_user, admin, ids):
     second, headers = make_user("second@seu.edu.bd", role="admin")
     set_user_menus(client, admin, second, ids, users=False)
-    assert client.get(f"{API}/users/{second.id}", headers=headers).status_code == 403
+    assert client.get(f"{API}/users/{second.id}", headers=headers).status_code == 200
+    assert client.delete(f"{API}/users/{second.id}", headers=headers).status_code == 403
     # The menu permission page still needs the list to choose a user
     assert client.get(f"{API}/users", headers=headers).status_code == 200
 

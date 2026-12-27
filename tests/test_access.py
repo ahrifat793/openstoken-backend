@@ -70,6 +70,12 @@ def test_students_reach_no_admin_api(client: TestClient, make_user):
     assert wrong == []
 
 
+# The menu permission page can't be closed for an admin, and it has to find users
+MENU_PAGE = re.compile(
+    r"\w+ /(menus|role-menus|users/{user_id}/menus)|GET /users(/{user_id})?$"
+)
+
+
 def test_without_menus_only_the_common_apis_work(client: TestClient, db, make_user):
     """An admin has no free pass either: the menu decides."""
     user, headers = make_user("admin@seu.edu.bd", role="admin")
@@ -79,7 +85,7 @@ def test_without_menus_only_the_common_apis_work(client: TestClient, db, make_us
     wrong = []
     for method, path in all_apis():
         name = f"{method} {path}"
-        if name in PUBLIC or re.match(r"\w+ /(menus|role-menus|users$|users/{user_id}/menus)", name):
+        if name in PUBLIC or MENU_PAGE.match(name):
             continue
         is_open = call(client, method, path, headers) != 403
         if is_open != (EVERYONE.match(name) is not None):

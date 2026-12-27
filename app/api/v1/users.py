@@ -9,10 +9,11 @@ from app.services import users as users_service
 
 router = APIRouter(prefix="/users", tags=["Users"], dependencies=[Depends(get_admin)])
 users_menu = needs_menu("users")
+# The menu permission page also has to find a user
+users_or_menus = needs_menu("users", "menus")
 
 
-# The menu permission page also searches for a user
-@router.get("", dependencies=[needs_menu("users", "menus")])
+@router.get("", dependencies=[users_or_menus])
 def list_users(
     db: SessionDep,
     search: Annotated[str, Query(max_length=100)] = "",
@@ -35,7 +36,7 @@ def create_user(body: NewUser, db: SessionDep, tasks: BackgroundTasks):
     return users_service.create_user(db, tasks, body)
 
 
-@router.get("/{user_id}", response_model=UserOut, dependencies=[users_menu])
+@router.get("/{user_id}", response_model=UserOut, dependencies=[users_or_menus])
 def get_user(user_id: RowId, db: SessionDep):
     return users_service.get_user(db, user_id)
 
