@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   workflow_dispatch:
+  # deploy.yml runs these tests first
+  workflow_call:
 
 permissions:
   contents: read

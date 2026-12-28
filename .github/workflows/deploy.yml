@@ -1,0 +1,84 @@
+# Puts the main branch on the live server. Start it by hand: Actions > Deploy > Run workflow.
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: deploy
+
+env:
+  SERVER: root@160.236.72.156
+  SERVER_KEY: 160.236.72.156 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINX4RFzcxqb2giR3/KEqHzCz+JAt+kw5magtIAcxtIKI
+  # The name docker-compose.prod.yml gives to the image
+  IMAGE: openstoken-prod-api
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        # With pipefail, so a broken upload stops the deploy
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build -t "$IMAGE" -f docker/Dockerfile .
+      - name: Prepare SSH
+        env:
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_ed25519)
+          echo "$SERVER_KEY" > ~/.ssh/known_hosts
+
+      - name: Back up the database and the uploaded files
+        run: |
+          ssh "$SERVER" bash -s <<'SCRIPT'
+          set -euo pipefail
+          umask 077
+          cd /opt/openstoken/backend
+          docker image inspect openstoken-prod-api >/dev/null 2>&1 || { echo "First deploy, nothing to back up"; exit 0; }
+          docker tag openstoken-prod-api openstoken-prod-api:previous
+          dc="docker compose --env-file .env -f docker/docker-compose.prod.yml"
+          to=/opt/openstoken/backups/$(date +%Y%m%d-%H%M%S)
+          mkdir "$to"
+          $dc up -d --no-build --wait db </dev/null
+          $dc exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$to/db.dump" </dev/null
+          $dc run --rm --no-deps -T api tar -czf - uploads > "$to/uploads.tar.gz" </dev/null
+          # Keep the last 10
+          ls -1d /opt/openstoken/backups/*/ | sort -r | tail -n +11 | xargs -r rm -r
+          du -sh "$to"
+          SCRIPT
+
+      - name: Send the new version
+        run: |
+          docker save "$IMAGE" | gzip | ssh "$SERVER" docker load
+          scp docker/docker-compose.prod.yml "$SERVER:/opt/openstoken/backend/docker/"
+
+      - name: Start it, or go back to the last version
+        run: |
+          ssh "$SERVER" bash -s <<'SCRIPT'
+          set -euo pipefail
+          cd /opt/openstoken/backend
+          dc="docker compose --env-file .env -f docker/docker-compose.prod.yml"
+          if $dc up -d --no-build --wait --wait-timeout 150 </dev/null; then
+            docker image prune -f
+            exit 0
+          fi
+          $dc logs --tail 50 api </dev/null
+          if docker image inspect openstoken-prod-api:previous >/dev/null 2>&1; then
+            echo "The new version did not start, going back to the last one"
+            docker tag openstoken-prod-api:previous openstoken-prod-api
+            $dc up -d --no-build --wait --wait-timeout 150 </dev/null
+          fi
+          exit 1
+          SCRIPT
