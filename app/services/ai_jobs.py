@@ -120,5 +120,5 @@ def get_language_rule(db: Session, user: User, text: str = "") -> str:
     """Bangla if the student wrote in Bangla or uses the app in Bangla."""
     setting = db.scalar(select(UserSettings.language).where(UserSettings.user_id == user.id))
     if has_bangla(text) or setting == "bn":
-        return "Write in simple Bangla and keep technical words in English."
+        return "Write in simple Bangla, call the student \"তুমি\" and keep technical words in English."
     return "Write in English."
