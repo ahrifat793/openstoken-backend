@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 from collections.abc import Callable, Iterator
@@ -99,11 +100,17 @@ def uploads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 def emails(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str]]:
     """Catches every email as (to, subject, body), so tests never send a real one."""
     sent = []
-    for service in ("auth", "users", "ai_jobs"):
+    for service in ("auth", "users", "ai_jobs", "reminders"):
         monkeypatch.setattr(
             f"app.services.{service}.send_email", lambda *email: sent.append(email)
         )
     return sent
+
+
+@pytest.fixture(autouse=True)
+def no_background_reminders(monkeypatch: pytest.MonkeyPatch) -> None:
+    """They use the real database, so they must never run in a test."""
+    monkeypatch.setattr("app.main.run_reminders", lambda: asyncio.sleep(0))
 
 
 class FakeOpenAI:

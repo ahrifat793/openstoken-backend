@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import CheckConstraint, ForeignKey, SmallInteger, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -47,6 +47,8 @@ class User(Base):
     failed_login_count: Mapped[int] = mapped_column(SmallInteger, server_default="0")
     locked_until: Mapped[datetime | None]
     password_changed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # The day of the last reminder email, so nobody gets two on one day
+    last_reminder_on: Mapped[date | None]
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
 

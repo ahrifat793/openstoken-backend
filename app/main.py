@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,6 +15,7 @@ from app.api.deps import SessionDep
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.schemas.common import ErrorResponse, FieldError, Message
+from app.services.reminders import run_reminders
 
 # Most threads only wait for the database or for OpenAI. The default of 40 is too few for that.
 THREADS = 200
@@ -24,7 +26,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     current_default_thread_limiter().total_tokens = THREADS
     # Without this folder a missing photo is a server error instead of "not found"
     (settings.upload_dir / "photos").mkdir(parents=True, exist_ok=True)
+    reminders = asyncio.create_task(run_reminders())
     yield
+    reminders.cancel()
 
 
 app = FastAPI(
